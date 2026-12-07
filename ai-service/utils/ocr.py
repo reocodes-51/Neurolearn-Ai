@@ -1,19 +1,17 @@
-import easyocr
-
-# Create OCR reader once
-reader = easyocr.Reader(['en'], gpu=False)
+_reader = None
 
 
-def extract_text(image_path):
-    """
-    Extract handwritten text from image using EasyOCR.
-    """
+def _get_reader():
+    global _reader
+    if _reader is None:
+        import easyocr
 
+        _reader = easyocr.Reader(["en"], gpu=False)
+    return _reader
+
+
+def extract_text(image_path: str) -> str:
+    """Extract handwritten text from image using EasyOCR (lazy-loaded)."""
+    reader = _get_reader()
     result = reader.readtext(image_path)
-
-    extracted_text = ""
-
-    for item in result:
-        extracted_text += item[1] + " "
-
-    return extracted_text.strip()
+    return " ".join(item[1] for item in result).strip()

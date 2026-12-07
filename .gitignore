@@ -18,6 +18,14 @@ model-training/models/
 *.pkl
 .venv/
 ai-service/venv/
+ai-service/.venv/
+ai-service/temp_uploads/
+ai-service/__pycache__/
+ai-service/utils/__pycache__/
+**/__pycache__/
+*.pyc
 backend/node_modules/
-frontend/node_modules/
+backend/uploads/
 backend/.env
+frontend/dist/
+.pytest_cache/

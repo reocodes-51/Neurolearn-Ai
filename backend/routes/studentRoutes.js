@@ -1,10 +1,11 @@
 const express = require("express");
-
 const {
   createStudent,
   getStudents,
+  getMe,
   loginStudent,
 } = require("../controllers/studentController");
+const { verifyToken, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -14,7 +15,10 @@ router.post("/", createStudent);
 // Login
 router.post("/login", loginStudent);
 
-// Get all students
-router.get("/", getStudents);
+// Current logged-in user profile
+router.get("/me", verifyToken, getMe);
+
+// Get all students (Teacher only)
+router.get("/", verifyToken, requireRole("teacher"), getStudents);
 
 module.exports = router;

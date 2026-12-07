@@ -1,247 +1,98 @@
-# 🧠 NeuroLearn AI
+# NeuroLearn AI
 
-> Early Dyslexia Screening and Personalized Learning Platform for Indian School Children
+> Early Dyslexia Risk Screening & Personalized Learning Platform
 
-![Status](https://img.shields.io/badge/Status-Under%20Development-yellow)
-![React](https://img.shields.io/badge/Frontend-React-blue)
-![Node.js](https://img.shields.io/badge/Backend-Node.js-green)
-![MongoDB](https://img.shields.io/badge/Database-MongoDB-brightgreen)
+[![CI](https://github.com/reocodes-51/Neurolearn-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/reocodes-51/Neurolearn-Ai/actions/workflows/ci.yml)
 
----
-
-## 📖 About the Project
-
-NeuroLearn AI is an AI-powered platform designed to help identify early signs of dyslexia in school children and provide personalized learning support.
-
-The goal of this project is to make dyslexia screening simple, accessible, and affordable for schools across India.
-
-This project is currently being developed for a Hackathon.
+> **Medical & Ethical Disclaimer:** NeuroLearn AI is an **educational risk-screening aid**, **not** a medical or clinical diagnosis. It estimates dyslexia-risk indicators from reading and handwriting tasks. Always consult a qualified educational psychologist, speech-language pathologist, or medical specialist for formal diagnosis.
 
 ---
 
-## 🎯 Problem Statement
+## Architecture Overview
 
-Many children with dyslexia remain undiagnosed because:
+NeuroLearn AI is a 3-tier full-stack application:
 
-- Early screening is expensive
-- Lack of trained specialists
-- Schools have limited resources
-- Delayed diagnosis affects learning
-
-NeuroLearn AI aims to solve these challenges using AI-based assessments.
-
----
-
-## ✨ Current Features
-
-✅ Student Registration
-
-- Enter student details
-- Name
-- Age
-- School
-- Class
-
-✅ Responsive User Interface
-
-- Built using React
-- Simple and beginner-friendly design
-
-✅ Backend Integration
-
-- Express.js Server
-- REST APIs
-- MongoDB Database
+1. **Frontend (`frontend/`)**: React + Vite + Recharts SPA with **3 role-based dashboards**:
+   - **Student Dashboard**: Take reading & handwriting assessments, view screening history and progress over time.
+   - **Teacher Dashboard**: Class-wide student screening table, risk distribution, and **ML feature importance explainability chart**.
+   - **Parent Dashboard**: Linked child's progress over time and **Export / Print PDF screening report**.
+2. **Backend API (`backend/`)**: Node.js + Express + MongoDB with JWT authentication, **backend-enforced RBAC** (`student`, `teacher`, `parent`), bcrypt password hashing, and login rate limiting.
+3. **AI & ML Microservice (`ai-service/` & `model-training/`)**: FastAPI + scikit-learn + OpenCV + EasyOCR + `faster-whisper`:
+   - **Reading Analysis (`/analyze-audio`, `/analyze-reading`)**: Records speech, transcribes with `faster-whisper` (`tiny`, CPU `int8`), and computes **Word Error Rate (WER)**, **Words Per Minute (WPM)**, omitted/extra words, and processing latency.
+   - **Handwriting & Risk Screening (`/predict`, `/jobs/predict`)**: Preprocesses handwriting images with OpenCV, extracts `ink_density` and `contours`, runs EasyOCR, and predicts `Low` / `Medium` / `High` risk with class probabilities and top contributing factors.
 
 ---
 
-## 🚀 Upcoming Features
+## ML Model Evaluation & Dataset Disclosure
 
-- AI Dyslexia Screening
-- Reading Assessment
-- Writing Assessment
-- Personalized Learning Plans
-- Teacher Dashboard
-- Parent Dashboard
-- Progress Tracking
-- Analytics
-- Report Generation
-- Speech Recognition
-- OCR-based Writing Analysis
+### Dataset Source
+The baseline model is trained on a **synthetic dataset of 1,200 samples** (`model-training/generate_training_data.py`) generated using overlapping Gaussian/Poisson distributions across 5 features (`ocr_accuracy`, `missing_words`, `extra_words`, `ink_density`, `contours`) to simulate screening variance across three risk tiers:
+- `Low`: 480 samples (40.0%)
+- `Medium`: 390 samples (32.5%)
+- `High`: 330 samples (27.5%)
 
----
+> **Note:** Because clinical pediatric datasets require institutional ethics approval, this repository uses a documented synthetic baseline for reproducible benchmarking and demo deployment.
 
-## 🛠 Tech Stack
+### 5-Fold Stratified Cross-Validation & Holdout Test Results (`model-training/train.py`)
 
-### Frontend
+| Model | 5-Fold CV Accuracy | 5-Fold CV Macro F1 | Holdout High-Risk Recall |
+| :--- | :---: | :---: | :---: |
+| **Logistic Regression (Baseline)** | **97.17%** | **97.16%** | 98.48% |
+| **Gradient Boosting** | 95.67% | 95.76% | **100.0%** |
+| **Random Forest** | 95.50% | 95.58% | **100.0%** |
 
-- React
-- React Router
-- CSS
-
-### Backend
-
-- Node.js
-- Express.js
-
-### Database
-
-- MongoDB
-
-### Tools
-
-- Git
-- GitHub
-- VS Code
+**Random Forest Feature Importances:**
+- `ocr_accuracy`: **37.13%**
+- `contours`: **26.27%**
+- `ink_density`: **21.78%**
+- `extra_words`: **8.76%**
+- `missing_words`: **6.05%**
 
 ---
 
-## 📂 Project Structure
+## Privacy, Safety & Consent
 
-```
-NeuroLearn-AI/
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── package.json
-│
-├── backend/
-│   ├── controllers/
-│   ├── models/
-│   ├── routes/
-│   ├── config/
-│   ├── server.js
-│   └── package.json
-│
-└── README.md
-```
+- **Explicit Consent:** Registration requires acknowledging the screening disclaimer and consenting to educational voice/handwriting processing.
+- **No Raw Media Persistence in AI Service:** Uploaded audio and handwriting images are stored in temporary files only during inference and deleted immediately in `finally` blocks.
+- **RBAC Enforcement:** Every protected endpoint validates JWT tokens and enforces role permissions (`401` unauthenticated, `403` unauthorized). Password hashes are excluded from all API responses.
 
 ---
 
-## ⚙️ Installation
+## Running & Deploying
 
-### 1. Clone the repository
+### Option 1: Docker Compose (Full Stack)
 
 ```bash
-git clone https://github.com/reocodes-51/NeuroLearn-AI.git
+docker compose up --build
+```
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:5000`
+- AI Service (FastAPI Swagger): `http://localhost:8000/docs`
+
+### Option 2: Cloud Deployment (Vercel + Render + MongoDB Atlas)
+
+1. **Database:** Create a free cluster on MongoDB Atlas and copy `MONGO_URI`.
+2. **AI Service (Render / Railway):** Deploy `ai-service/Dockerfile` (root context `.`). Set `CORS_ORIGINS` to your frontend URL.
+3. **Backend (Render / Railway):** Deploy `backend/`. Set `MONGO_URI`, `JWT_SECRET`, `AI_SERVICE_URL`, and `CORS_ORIGINS` (see `backend/.env.example`).
+4. **Frontend (Vercel):** Deploy `frontend/` with `VITE_API_URL` and `VITE_AI_API_URL` (see `frontend/.env.example`).
+
+---
+
+## Running Tests
+
+```bash
+# Backend RBAC tests
+cd backend && npm test
+
+# AI service tests
+PYTHONPATH=ai-service pytest ai-service/tests
+
+# Frontend production build
+cd frontend && npm run build
 ```
 
 ---
 
-### 2. Move into the project folder
-
-```bash
-cd NeuroLearn-AI
-```
-
----
-
-## Backend Setup
-
-```bash
-cd backend
-npm install
-```
-
-Create a `.env` file
-
-```
-PORT=5000
-
-MONGO_URI=your_mongodb_connection_string
-```
-
-Run backend
-
-```bash
-npm run dev
-```
-
----
-
-## Frontend Setup
-
-Open another terminal
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend runs on
-
-```
-http://localhost:5173
-```
-
-Backend runs on
-
-```
-http://localhost:5000
-```
-
----
-
-## 👨‍💻 Team
-
-Developed by
-
+## Team
 - Rajyavardhan Singh Rathore
 - Bhavya Vaish
-
----
-
-## 🎯 Future Scope
-
-- AI-powered dyslexia prediction
-- Voice-based reading assessment
-- Handwriting analysis
-- Personalized learning recommendations
-- Multi-language support
-- School Management Dashboard
-- Teacher Reports
-- Parent Reports
-
----
-
-## 🤝 Contributing
-
-Contributions, suggestions, and improvements are welcome.
-
-1. Fork the repository
-
-2. Create a new branch
-
-```bash
-git checkout -b feature-name
-```
-
-3. Commit your changes
-
-```bash
-git commit -m "Added new feature"
-```
-
-4. Push to GitHub
-
-```bash
-git push origin feature-name
-```
-
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is developed for educational and hackathon purposes.
-
----
-
-## ⭐ Project Status
-
-🚧 Work in Progress
-
-More AI features and assessments will be added in future updates.
